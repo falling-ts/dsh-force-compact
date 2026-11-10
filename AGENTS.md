@@ -605,6 +605,41 @@ dsh 安装提供）：`dsh-settings`（Config/表单）、`dsh-compaction`
 `source={"kind":"compact-checkpoint","compactionId":"fc-…"}`、
 `surfaceOp={"op":"replace","startSeq":35,"endSeq":38}`。
 
+## harness 0.2.2-rc.1 适配（2026-11-10，源码零改动 + peer 换车）
+
+基线切到 **`dsh-v0.2.2-rc.1`**（master HEAD `fcc0ad4621`；tag 指向 `66491b05`），从
+`b830ec950f`（0.2.1-rc.5）共 **3434 个提交**、6234 个文件、+316362/−58855 行。
+**真实换车**（0.2.1 → 0.2.2），peer 下界 `>=0.2.1-rc.1` → **`>=0.2.2-rc.1`**；
+vendor `cordis 4.0.5 → 4.1.0`、`schemastery 3.18.5 → 3.19.0`。版本 0.9.1 → 0.9.2。
+
+逐缝核对（**本插件依赖的缝全部仍在**，源码无需改动）：
+
+- **`agent/pre-step` 现在真的带 `modelSelection`**（rc.5 上不存在的那个字段）：
+  `{ agent, messages, turn, step, signal, modelSelection: Readonly<ModelSelection> }`
+  （`core/agent/src/runtime-types.ts:350`）。纯增量——本插件只读 `agent` / `signal`，
+  `PreStepDecision` 判别式未变。
+- **`agent/request` 仍是普通 waterfall**（返回 `LlmCallConfig`），本插件在其上**纯透传**
+  （`await next()` 后原样返回），既不换路由也不改档位，符合它"替换值必须保持
+  provider/model/reasoningEffort 不变"的约束。
+- `agent/status` / `agent/assistant-stream` / `tools/pre-execute` 签名未变（本插件按事件名监听）。
+- `llm.stream`（`llm/llm/src/index.ts:1170`）与 **`llm.resolveCallConfig`**
+  （`llm/llm/src/index.ts:898`，签名 `async resolveCallConfig(config: LlmCallConfig, signal?): Promise<LlmCallConfig>`）
+  逐字未变——这是本插件摘要路径的两个核心 API。
+- **`ReasoningEffortId` 变成品牌类型**（新文件 `llm/llm/src/brand.ts`：
+  `type ReasoningEffortId = Branded<'ReasoningEffortId'>`，工厂
+  `ReasoningEffortId(id: string)` 明写 **"no validation is performed"**）。这是**纯类型层**
+  的变化，运行时就是字符串，所以 `summarizer.js` 传的字面量 `'off'` / `EFFORT_LADDER`
+  在 0.2.2 上照旧工作，无需改。
+- `compaction.compactNow` / `compactRegion`、`tokenMeter` 的 `heuristicTokens`
+  （折价口径仍是它，不是 `tokens`）、`agents.get`、`sessions.append`、`session/flush`、
+  `sessionProjections.snapshot()` 的 `values.contextPressure.projectedTokens`：全部未变。
+- 客户端 `ctx.configForms.get` + `ConfigForm` 五方法、`settings.section` 槽、`ctx.locale`、
+  `createSnapshotStore` 与三个 `ui-primitives` 符号（`IconCompactOutlineRegular` /
+  `useAnchoredPosition` / `useDismissOnOutsidePointer`）均未变。
+
+离线门禁全部 exit=0：`fc-plugin-load-probe`、`fc-bracket-order-probe`（8）、
+`fc-summary-effort-probe`（19）。
+
 ## harness 0.2.1-rc.5 适配（2026-10-30，零改动）
 
 基线切到 **`dsh-v0.2.1-rc.5`**（`b830ec950f`，页面版本串 `0.2.1-rc.5-b830ec9`）——npm 上
